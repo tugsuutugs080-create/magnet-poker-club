@@ -1,0 +1,14 @@
+{
+  "name": "magnet-poker-club",
+  "version": "2.0.0",
+  "private": true,
+  "description": "MAGNET POKER CLUB admin tools, image uploads, moderation and synchronized multiplayer poker",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "socket.io": "^4.8.1"
+  }
+}

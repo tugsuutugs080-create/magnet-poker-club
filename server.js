@@ -1,10 +1,10 @@
 require("dotenv").config();
-const express=require('express'),http=require('http'),{Server}=require('socket.io'),crypto=require('crypto'),fs=require('fs'),path=require('path'),nodemailer=require('nodemailer');
-const app=express(),server=http.createServer(app),io=new Server(server);const PORT=process.env.PORT||3000;
+const {Pool}=require('pg');const express=require('express'),http=require('http'),{Server}=require('socket.io'),crypto=require('crypto'),fs=require('fs'),path=require('path'),nodemailer=require('nodemailer');
+const app=express(),server=http.createServer(app),io=new Server(server);const PORT=process.env.PORT||3000;const pool=new Pool({connectionString:process.env.DATABASE_URL});
 const DB=path.join(__dirname,'users.json'),SETTINGS_DB=path.join(__dirname,'settings.json'),UPLOAD=path.join(__dirname,'public','uploads');fs.mkdirSync(UPLOAD,{recursive:true});
-let users=fs.existsSync(DB)?JSON.parse(fs.readFileSync(DB,'utf8')):{};
+let users={};
 let siteSettings=fs.existsSync(SETTINGS_DB)?JSON.parse(fs.readFileSync(SETTINGS_DB,'utf8')):{title:'MAGNET POKER CLUB',subtitle:'Texas Hold’em · Virtual CHIP',notice:'',accent:'#e7bd62',felt:'#12613f',logo:'',hero:'',tableStyle:'classic'};
-const saveUsers=()=>fs.writeFileSync(DB,JSON.stringify(users,null,2)),saveSettings=()=>fs.writeFileSync(SETTINGS_DB,JSON.stringify(siteSettings,null,2));
+let saveQueue=Promise.resolve();const saveUsers=()=>{const snapshot=JSON.stringify(users);saveQueue=saveQueue.then(()=>pool.query('INSERT INTO magnet_app_state(key,value) VALUES($1,$2::jsonb) ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value',['users',snapshot])).catch(e=>console.error('Postgres save error:',e.message));return saveQueue};const saveSettings=()=>fs.writeFileSync(SETTINGS_DB,JSON.stringify(siteSettings,null,2));
 const sessions=new Map(),rooms=new Map(),socketUsers=new Map();
 const fixedTables=[];
 for(const minBuyin of [100,500,1000,2500,5000,10000]){
@@ -22,7 +22,7 @@ const pendingRegistrations=new Map(),emailSendLimits=new Map();
 const codeHash=(code,salt)=>crypto.createHmac('sha256',salt).update(code).digest('hex');
 
 const ADMIN_USERNAME=process.env.ADMIN_USERNAME||'magnetadmin',ADMIN_PASSWORD=process.env.ADMIN_PASSWORD||'MagnetPoker#8261';
-if(!users[ADMIN_USERNAME.toLowerCase()]&&ADMIN_PASSWORD.length>=8){const salt=crypto.randomBytes(16).toString('hex');users[ADMIN_USERNAME.toLowerCase()]={username:ADMIN_USERNAME,salt,passwordHash:hash(ADMIN_PASSWORD,salt),chips:5000,wins:0,role:'admin',banned:false};saveUsers();}
+
 function auth(req,res,next){const t=(req.headers.authorization||'').replace(/^Bearer\s+/,'');const u=sessions.get(t);if(!u)return res.status(401).json({error:'Нэвтэрнэ үү.'});req.user=u;req.token=t;next()}
 function adminOnly(req,res,next){const u=users[req.user.toLowerCase()];if(!u||u.role!=='admin')return res.status(403).json({error:'Зөвхөн админ ашиглана.'});next()}
 function pubRoom(r){return {code:r.code,host:r.host,started:r.started,fixed:!!r.fixed,minBuyin:r.minBuyin||0,players:[...r.players.values()].filter(p=>!p.disconnected).map(p=>({username:p.username,chips:p.chips,seat:p.seat||1,host:p.username===r.host,folded:!!p.folded,bet:p.bet||0,totalBet:p.totalBet||0,allIn:!!(r.game&&!r.game.finished&&p.chips===0)})),game:r.game?{street:r.game.street,community:r.game.community,pot:r.game.pot,currentBet:r.game.currentBet,turn:r.game.turnId?r.players.get(r.game.turnId)?.username:(pokerOrder(r)[r.game.turn]?.[1]?.username||null),finished:r.game.finished,dealer:r.players.get(r.game.dealerId)?.username||null,smallBlind:r.players.get(pokerOrder(r)[r.game.smallBlind]?.[0])?.username||null,bigBlind:r.players.get(pokerOrder(r)[r.game.bigBlind]?.[0])?.username||null,sb:r.game.sb,bb:r.game.bb}:null}}
@@ -255,4 +255,4 @@ io.on('connection',socket=>{socketUsers.set(socket.id,socket.data.username);
  socket.on('game:advance',(ack=()=>{})=>ack({ok:false,error:'Дараагийн үе автоматаар эхэлнэ.'}));
  socket.on('room:leave',(ack=()=>{})=>{const code=socketUsers.get(socket.id);if(code)socket.leave(code);leave(socket);ack({ok:true})});socket.on('disconnect',()=>leave(socket));
 });
-server.listen(PORT,()=>console.log(`MAGNET POKER running on http://localhost:${PORT}`));
+async function startServer(){await pool.query('CREATE TABLE IF NOT EXISTS magnet_app_state (key TEXT PRIMARY KEY,value JSONB NOT NULL)');const result=await pool.query('SELECT value FROM magnet_app_state WHERE key=$1',['users']);if(result.rows.length){users=result.rows[0].value||{}}else{users=fs.existsSync(DB)?JSON.parse(fs.readFileSync(DB,'utf8')):{};await pool.query('INSERT INTO magnet_app_state(key,value) VALUES($1,$2::jsonb)',['users',JSON.stringify(users)])}if(!users[ADMIN_USERNAME.toLowerCase()]&&ADMIN_PASSWORD.length>=8){const salt=crypto.randomBytes(16).toString('hex');users[ADMIN_USERNAME.toLowerCase()]={username:ADMIN_USERNAME,salt,passwordHash:hash(ADMIN_PASSWORD,salt),chips:5000,wins:0,role:'admin',banned:false};await saveUsers()}server.listen(PORT,()=>console.log('MAGNET POKER running with Neon PostgreSQL on port '+PORT))}startServer().catch(e=>{console.error('DATABASE START ERROR:',e.message);process.exit(1)});

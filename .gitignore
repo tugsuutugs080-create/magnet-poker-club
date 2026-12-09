@@ -3,3 +3,8 @@ node_modules/
 data/
 uploads/
 users.json
+
+# Local data and backups
+settings.json
+*.backup*
+*.before_*

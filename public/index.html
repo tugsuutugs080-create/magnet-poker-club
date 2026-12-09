@@ -101,7 +101,24 @@ table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:9px;bord
    <div class="row between"><span id="seatMessage" class="muted">Сул суудал сонгоно уу.</span><button id="confirmSeat" disabled>СУУХ</button></div>
   </div>
  </div>
- <div id="roomInfo" class="muted">Та одоогоор өрөөнд ороогүй байна.</div>
+ <div id="buyinModal" class="hidden" style="margin:14px 0;padding:16px;background:#10251c;border:1px solid #e7bd62;border-radius:14px">
+<h3 id="buyinTitle">CHIP BUY-IN</h3>
+<p class="muted" id="buyinInfo">Wallet үлдэгдэл: 0 CHIP</p>
+<div class="row" style="flex-wrap:wrap">
+<button type="button" class="secondary buyin-preset" data-amount="1000">1,000</button>
+<button type="button" class="secondary buyin-preset" data-amount="5000">5,000</button>
+<button type="button" class="secondary buyin-preset" data-amount="10000">10,000</button>
+<button type="button" class="secondary buyin-preset" data-amount="20000">20,000</button>
+</div>
+<label for="buyinAmount">Өөр дүн сонгох</label>
+<input id="buyinAmount" type="number" min="1" step="1" placeholder="CHIP дүн">
+<div class="row between" style="margin-top:10px">
+<button type="button" class="secondary" id="cancelBuyin">БОЛИХ</button>
+<button type="button" id="confirmBuyin">БАТАЛГААЖУУЛАХ</button>
+</div>
+<p class="muted" id="buyinMessage"></p>
+</div>
+<div id="roomInfo" class="muted">Та одоогоор өрөөнд ороогүй байна.</div>
  <div id="roomPlayers"></div><div class="row" style="margin-top:12px"><span class="muted" id="roomMessage">2 тоглогч суухад тоглолт автоматаар эхэлнэ.</span></div>
 </section>
 <section class="panel" id="tablePanel">
@@ -164,6 +181,7 @@ function setAuthMode(m){
 }
 document.getElementById("loginTab").onclick=()=>setAuthMode("login");
 document.getElementById("registerTab").onclick=()=>setAuthMode("register");
+async function api(url,body){const r=await fetch(url,{method:body?(body._method||"POST"):"GET",headers:{"Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{})},body:body?JSON.stringify(body):undefined});const d=await r.json();if(!r.ok)throw Error(d.error||"Алдаа гарлаа");return d}
 function escapeHtml(value){
  return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
@@ -269,6 +287,11 @@ function showRoom(r){
  if(document.getElementById("hostStart"))document.getElementById("hostStart").disabled=true;
  if(document.getElementById("deal"))document.getElementById("deal").disabled=true;
  document.getElementById("roomMessage").textContent=`${r.players.length}/9 тоглогч`;
+ const mine=r.players.find(p=>p.username===myName);
+ let rb=document.getElementById("rebuyButton");
+ if(!rb){rb=document.createElement("button");rb.id="rebuyButton";rb.type="button";rb.className="secondary";rb.textContent="CHIP RE-BUY";document.getElementById("roomInfo").after(rb);rb.onclick=()=>openBuyin("rebuy")}
+ rb.classList.toggle("hidden",!mine||Number(mine.chips)>0||r.started);
+
  players=r.players.map(p=>({name:p.username,chips:Number(p.chips||0),wins:0}));
  render();
  document.getElementById("community").innerHTML=(r.game?.community||[]).map(card).join("");
@@ -297,11 +320,42 @@ document.getElementById("authSubmit").onclick=async()=>{
  }catch(e){authMsg(e.message)}
 };
 document.getElementById("logout").onclick=()=>{if(socket)socket.disconnect();token=null;localStorage.removeItem("magnetToken");currentRoom=null;players=[];render();gameMain.classList.add("hidden");authPanel.classList.remove("hidden");setAuthMode("login")};
-document.getElementById("createRoom").onclick=()=>socket?.emit("room:create",d=>{if(!d.ok)document.getElementById("roomMessage").textContent=d.error;else showRoom(d.room)});
+let buyinMode="join",walletBalance=0;
+async function openBuyin(mode){
+ buyinMode=mode;
+ try{
+  const me=await api("/api/me");walletBalance=Number(me.chips)||0;
+  const min=mode==="join"?Number(selectedLobbyRoom?.minBuyin)||0:1;
+  document.getElementById("buyinTitle").textContent=mode==="create"?"ӨРӨӨ ҮҮСГЭХ · BUY-IN":mode==="rebuy"?"CHIP RE-BUY":"CHIP BUY-IN";
+  document.getElementById("buyinInfo").textContent="Wallet: "+walletBalance.toLocaleString()+" CHIP · Доод хэмжээ: "+min.toLocaleString()+" CHIP";
+  document.getElementById("buyinAmount").value="";
+  document.getElementById("buyinMessage").textContent="";
+  document.getElementById("buyinModal").classList.remove("hidden");
+ }catch(e){document.getElementById("roomMessage").textContent=e.message}
+}
+document.querySelectorAll(".buyin-preset").forEach(b=>b.onclick=()=>{document.getElementById("buyinAmount").value=b.dataset.amount});
+document.getElementById("cancelBuyin").onclick=()=>document.getElementById("buyinModal").classList.add("hidden");
+document.getElementById("confirmBuyin").onclick=()=>{
+ const amount=Number(document.getElementById("buyinAmount").value);
+ const min=buyinMode==="join"?Number(selectedLobbyRoom?.minBuyin)||0:1;
+ const msg=document.getElementById("buyinMessage");
+ if(!Number.isSafeInteger(amount)||amount<min){msg.textContent="Доод хэмжээ "+min.toLocaleString()+" CHIP байна.";return}
+ if(amount>walletBalance){msg.textContent="Wallet үлдэгдэл хүрэлцэхгүй байна.";return}
+ const event=buyinMode==="create"?"room:create":buyinMode==="rebuy"?"room:rebuy":"room:join";
+ const payload=buyinMode==="create"?{buyin:amount}:buyinMode==="rebuy"?{amount}:{code:selectedLobbyRoom.code,seat:selectedSeat,buyin:amount};
+ socket?.emit(event,payload,d=>{
+  if(!d?.ok){msg.textContent=d?.error||"Алдаа гарлаа.";return}
+  document.getElementById("buyinModal").classList.add("hidden");
+  showRoom(d.room);
+  if(buyinMode==="join"){document.getElementById("seatArea").classList.add("hidden");if(window.showScreen)window.showScreen("table")}
+  api("/api/me").then(me=>document.getElementById("accountInfo").textContent="Нэвтэрсэн: "+me.username+" · "+Number(me.chips||0).toLocaleString()+" CHIP").catch(()=>{});
+ });
+};
+document.getElementById("createRoom").onclick=()=>openBuyin("create");
 document.getElementById("joinRoom").onclick=()=>{const code=document.getElementById("joinCode").value.trim().toUpperCase();if(code)openSeatPicker(code);else document.getElementById("seatMessage").textContent="Эхлээд өрөөний код оруулна уу.";};
 document.getElementById("refreshLobby").onclick=()=>socket?.emit("lobby:list",renderLobby);
-document.getElementById("confirmSeat").onclick=()=>{if(!selectedLobbyRoom||!selectedSeat)return;socket?.emit("room:join",{code:selectedLobbyRoom.code,seat:selectedSeat},d=>{if(d.ok){document.getElementById("seatMessage").textContent="Ширээнд амжилттай суулаа!";showRoom(d.room);document.getElementById("seatArea").classList.add("hidden");if(window.showScreen)window.showScreen("table");}else{document.getElementById("seatMessage").textContent=d.error||"Суудал эзлэгдсэн байна. Дахин сонгоно уу.";socket?.emit("lobby:list",renderLobby);}});};
-document.getElementById("leaveRoom").onclick=()=>{socket?.emit("room:leave");currentRoom=null;players=[];render();if(document.getElementById("deal"))document.getElementById("deal").disabled=false;document.getElementById("roomInfo").textContent="Та өрөөнд ороогүй байна.";document.getElementById("roomPlayers").innerHTML="";if(document.getElementById("hostStart"))document.getElementById("hostStart").disabled=true};
+document.getElementById("confirmSeat").onclick=()=>{if(!selectedLobbyRoom||!selectedSeat)return;openBuyin("join")};
+document.getElementById("leaveRoom").onclick=()=>{document.getElementById("rebuyButton")?.classList.add("hidden");socket?.emit("room:leave",()=>api("/api/me").then(me=>document.getElementById("accountInfo").textContent="Нэвтэрсэн: "+me.username+" · "+Number(me.chips||0).toLocaleString()+" CHIP").catch(()=>{}));currentRoom=null;players=[];render();if(document.getElementById("deal"))document.getElementById("deal").disabled=false;document.getElementById("roomInfo").textContent="Та өрөөнд ороогүй байна.";document.getElementById("roomPlayers").innerHTML="";if(document.getElementById("hostStart"))document.getElementById("hostStart").disabled=true};
 
 document.getElementById("saveSettings").onclick=async()=>{try{const s=await api("/api/admin/settings",{tableStyle:$("setTableStyle").value,title:$("setTitle").value,subtitle:$("setSubtitle").value,notice:$("setNotice").value,accent:$("setAccent").value,felt:$("setFelt").value,_method:"PUT"});await loadSiteSettings();$("adminMessage").textContent="Сайтын тохиргоо хадгалагдлаа."}catch(e){$("adminMessage").textContent=e.message}};
 document.getElementById("adminRefresh").onclick=loadAdmin;document.getElementById("adminRoomsRefresh").onclick=loadAdminRooms;

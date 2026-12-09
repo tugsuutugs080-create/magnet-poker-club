@@ -88,8 +88,7 @@ table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:9px;bord
 </section>
 <main id="gameMain" class="hidden">
 <section class="panel wide" id="roomPanel">
- <div class="row between"><div><h2>Өрөөний удирдлага</h2><div class="muted" id="accountInfo"></div>
-<div id="walletNotice" class="muted" style="margin-top:8px;white-space:pre-wrap"></div></div><button class="secondary" id="logout">Гарах</button></div>
+ <div class="row between"><div><h2>Өрөөний удирдлага</h2><div class="muted" id="accountInfo"></div></div><button class="secondary" id="logout">Гарах</button></div>
  <div class="row" style="margin:12px 0"><button id="createRoom">Өрөө үүсгэх (Host)</button><input id="joinCode" placeholder="Өрөөний код" maxlength="6" style="text-transform:uppercase"><button class="secondary" id="joinRoom">Өрөөнд орох</button><button class="secondary" id="leaveRoom">Өрөөнөөс гарах</button></div>
  <div class="panel" style="background:#0b1b13">
   <div class="row between"><h2>♠ POKER LOBBY</h2><button class="secondary" id="refreshLobby">Шинэчлэх</button></div>
@@ -164,6 +163,7 @@ table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:9px;bord
 </section>
 <section class="panel wide" id="chipPanel">
  <h2>CHIP хүснэгт</h2><table><thead><tr><th>Тоглогч</th><th>Үлдэгдэл</th><th>Хожил</th></tr></thead><tbody id="leaderboard"></tbody></table>
+<div id="chipNotice" style="margin-top:14px;white-space:pre-wrap;font-size:16px;line-height:1.6;font-weight:600"></div>
 </section>
 <section class="panel wide" id="profilePanel"><h2>♙ Миний Profile</h2><p class="muted">Бүртгэлийн мэдээлэл болон тохиргоо</p></section>
 </main>
@@ -193,7 +193,7 @@ async function loadSiteSettings(){
   document.getElementById("siteTitle").textContent=s.title||"MAGNET POKER CLUB";
   document.getElementById("siteSubtitle").textContent=s.subtitle||"";
   document.getElementById("siteNotice").textContent=s.notice||"";
-const wn=document.getElementById("walletNotice");if(wn)wn.textContent=s.notice||"";
+const cn=document.getElementById("chipNotice");if(cn)cn.textContent=s.notice||"";
   const logo=document.getElementById("siteLogo"),hero=document.getElementById("heroImage");logo.src=s.logo||"";logo.style.display=s.logo?"block":"none";hero.src=s.hero||"";hero.style.display=s.hero?"block":"none";document.body.dataset.table=s.tableStyle||"classic";
   document.documentElement.style.setProperty("--gold",s.accent||"#e7bd62");
   document.documentElement.style.setProperty("--felt",s.felt||"#12613f");
@@ -436,7 +436,7 @@ render();
  main.insertBefore(controls,table);
  ['roomInfo','roomPlayers'].forEach(id=>{const e=document.getElementById(id);if(e)controls.appendChild(e)});
  const host=document.getElementById('hostStart');if(host&&host.parentElement)controls.appendChild(host.parentElement);
- ['accountInfo','walletNotice','logout'].forEach(id=>{const e=document.getElementById(id);if(e)profile.appendChild(e)});
+ ['accountInfo','logout'].forEach(id=>{const e=document.getElementById(id);if(e)profile.appendChild(e)});
  const screens={home:['roomPanel'],table:['tableControls','tablePanel','playersPanel'],chip:['chipPanel'],profile:['profilePanel']};
  window.showScreen=function(name){
   const visible=screens[name]||screens.home;

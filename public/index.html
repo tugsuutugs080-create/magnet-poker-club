@@ -163,7 +163,8 @@ table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:9px;bord
 </section>
 <section class="panel wide" id="chipPanel">
  <h2>CHIP хүснэгт</h2><table><thead><tr><th>Тоглогч</th><th>Үлдэгдэл</th><th>Хожил</th></tr></thead><tbody id="leaderboard"></tbody></table>
-<div id="chipNotice" style="margin-top:14px;white-space:pre-wrap;font-size:16px;line-height:1.6;font-weight:600"></div>
+</section>
+<section class="panel wide" id="noticePanel"><h2>МЭДЭЭЛЭЛ</h2><div id="chipNotice" style="white-space:pre-wrap;font-size:20px;line-height:1.7;font-weight:700"></div>
 </section>
 <section class="panel wide" id="profilePanel"><h2>♙ Миний Profile</h2><p class="muted">Бүртгэлийн мэдээлэл болон тохиргоо</p></section>
 </main>
@@ -437,7 +438,7 @@ render();
  ['roomInfo','roomPlayers'].forEach(id=>{const e=document.getElementById(id);if(e)controls.appendChild(e)});
  const host=document.getElementById('hostStart');if(host&&host.parentElement)controls.appendChild(host.parentElement);
  ['accountInfo','logout'].forEach(id=>{const e=document.getElementById(id);if(e)profile.appendChild(e)});
- const screens={home:['roomPanel'],table:['tableControls','tablePanel','playersPanel'],chip:['chipPanel'],profile:['profilePanel']};
+ const screens={home:['roomPanel'],table:['tableControls','tablePanel','playersPanel'],chip:['chipPanel','noticePanel'],profile:['profilePanel']};
  window.showScreen=function(name){
   const visible=screens[name]||screens.home;
   Array.from(main.children).forEach(e=>e.classList.toggle('nav-screen-hidden',!visible.includes(e.id)));

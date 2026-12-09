@@ -1,4 +1,5 @@
-const express=require('express'),http=require('http'),{Server}=require('socket.io'),crypto=require('crypto'),fs=require('fs'),path=require('path');
+require("dotenv").config();
+const express=require('express'),http=require('http'),{Server}=require('socket.io'),crypto=require('crypto'),fs=require('fs'),path=require('path'),nodemailer=require('nodemailer');
 const app=express(),server=http.createServer(app),io=new Server(server);const PORT=process.env.PORT||3000;
 const DB=path.join(__dirname,'users.json'),SETTINGS_DB=path.join(__dirname,'settings.json'),UPLOAD=path.join(__dirname,'public','uploads');fs.mkdirSync(UPLOAD,{recursive:true});
 let users=fs.existsSync(DB)?JSON.parse(fs.readFileSync(DB,'utf8')):{};
@@ -16,6 +17,10 @@ for(const minBuyin of [100,500,1000,2500,5000,10000]){
 }
 app.use(express.json({limit:'5mb'}));app.use(express.static(path.join(__dirname,'public')));
 const cleanName=s=>String(s||'').trim().slice(0,20),hash=(p,s)=>crypto.scryptSync(p,s,64).toString('hex');
+const mailer=nodemailer.createTransport({service:'gmail',auth:{user:process.env.GMAIL_USER,pass:String(process.env.GMAIL_APP_PASSWORD||'').replace(/\\s/g,'')}});
+const pendingRegistrations=new Map(),emailSendLimits=new Map();
+const codeHash=(code,salt)=>crypto.createHmac('sha256',salt).update(code).digest('hex');
+
 const ADMIN_USERNAME=process.env.ADMIN_USERNAME||'magnetadmin',ADMIN_PASSWORD=process.env.ADMIN_PASSWORD||'MagnetPoker#8261';
 if(!users[ADMIN_USERNAME.toLowerCase()]&&ADMIN_PASSWORD.length>=8){const salt=crypto.randomBytes(16).toString('hex');users[ADMIN_USERNAME.toLowerCase()]={username:ADMIN_USERNAME,salt,passwordHash:hash(ADMIN_PASSWORD,salt),chips:5000,wins:0,role:'admin',banned:false};saveUsers();}
 function auth(req,res,next){const t=(req.headers.authorization||'').replace(/^Bearer\s+/,'');const u=sessions.get(t);if(!u)return res.status(401).json({error:'Нэвтэрнэ үү.'});req.user=u;req.token=t;next()}
@@ -60,7 +65,47 @@ app.get('/api/admin/rooms',auth,adminOnly,(q,s)=>s.json([...rooms.values()].map(
 app.post('/api/admin/rooms/:code/close',auth,adminOnly,(q,s)=>{const code=String(q.params.code).toUpperCase(),r=rooms.get(code);if(!r)return s.status(404).json({error:'Өрөө олдсонгүй.'});io.to(code).emit('room:closed',{message:'Админ өрөөг хаалаа.'});for(const [id] of r.players){socketUsers.delete(id);const so=io.sockets.sockets.get(id);if(so){so.leave(code);so.emit('room:closed',{message:'Админ өрөөг хаалаа.'})}}rooms.delete(code);s.json({ok:true})});
 app.patch('/api/admin/users/:username',auth,adminOnly,(q,s)=>{const key=String(q.params.username).toLowerCase(),u=users[key];if(!u)return s.status(404).json({error:'Хэрэглэгч олдсонгүй.'});if(key===reqUserKey(q)&&q.body.role==='player')return s.status(400).json({error:'Өөрийн админ эрхийг бууруулах боломжгүй.'});if(Number.isFinite(Number(q.body.chips)))u.chips=Math.max(0,Math.min(100000000,Math.floor(Number(q.body.chips))));if(['admin','player'].includes(q.body.role))u.role=q.body.role;if(typeof q.body.banned==='boolean'){u.banned=q.body.banned;u.banReason=String(q.body.banReason||'').slice(0,120);if(u.banned){for(const so of io.sockets.sockets.values()){if(so.data.username===u.username){so.emit('account:banned',{message:'Таны бүртгэлийг хориглосон.'});so.disconnect(true)}}}}saveUsers();s.json({username:u.username,chips:u.chips,role:u.role||'player',banned:!!u.banned})});
 function reqUserKey(q){return String(q.headers.authorization||'').replace(/^Bearer\s+/,'')? (sessions.get(String(q.headers.authorization||'').replace(/^Bearer\s+/,''))||'').toLowerCase():''}
-app.post('/api/register',(q,s)=>{const username=cleanName(q.body.username),password=String(q.body.password||'');if(!/^[\p{L}\p{N}_-]{3,20}$/u.test(username))return s.status(400).json({error:'Нэр 3–20 тэмдэгт байна.'});if(password.length<8)return s.status(400).json({error:'Нууц үг 8-аас доошгүй тэмдэгт байна.'});const key=username.toLowerCase();if(users[key])return s.status(409).json({error:'Энэ нэр бүртгэлтэй байна.'});const salt=crypto.randomBytes(16).toString('hex');users[key]={username,salt,passwordHash:hash(password,salt),chips:5000,wins:0,role:'player',banned:false};saveUsers();const token=crypto.randomBytes(32).toString('hex');sessions.set(token,username);s.json({token,user:{username,chips:5000}})});
+
+app.post('/api/register/start',async(q,s)=>{
+ try{
+  const username=cleanName(q.body.username),password=String(q.body.password||''),email=String(q.body.email||'').trim().toLowerCase();
+  if(!/^[\p{L}\p{N}_-]{3,20}$/u.test(username))return s.status(400).json({error:'Нэр 3–20 тэмдэгт байна.'});
+  if(password.length<8)return s.status(400).json({error:'Нууц үг 8-аас доошгүй тэмдэгт байна.'});
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254)return s.status(400).json({error:'Gmail хаягаа зөв оруулна уу.'});
+  if(!process.env.GMAIL_USER||!process.env.GMAIL_APP_PASSWORD)return s.status(503).json({error:'Серверийн Gmail тохиргоо хийгдээгүй байна.'});
+  const key=username.toLowerCase();
+  if(users[key])return s.status(409).json({error:'Энэ нэр бүртгэлтэй байна.'});
+  if(Object.values(users).some(u=>(u.email||'').toLowerCase()===email))return s.status(409).json({error:'Энэ Gmail аль хэдийн бүртгэлтэй байна.'});
+  const old=pendingRegistrations.get(key),now=Date.now();
+  if(old&&now-old.sentAt<60000)return s.status(429).json({error:'Дахин код авахын өмнө 60 секунд хүлээнэ үү.'});
+  const sent=emailSendLimits.get(email)||[];
+  const recent=sent.filter(t=>now-t<3600000);
+  if(recent.length>=3)return s.status(429).json({error:'Нэг цагт 3-аас олон код илгээх боломжгүй.'});
+  const code=String(crypto.randomInt(100000,1000000)),salt=crypto.randomBytes(16).toString('hex');
+  const record={username,password,email,salt,codeHash:codeHash(code,salt),expiresAt:now+600000,sentAt:now,attempts:0};
+  await mailer.sendMail({from:process.env.GMAIL_USER,to:email,subject:'MAGNET POKER CLUB баталгаажуулах код',text:'Таны баталгаажуулах код: '+code+'\nКод 10 минутын дараа хүчингүй болно. Та хүсээгүй бол энэ имэйлийг үл тооно уу.'});
+  pendingRegistrations.set(key,record);emailSendLimits.set(email,[...recent,now]);
+  s.json({ok:true,message:'Баталгаажуулах код Gmail рүү илгээгдлээ.'});
+ }catch(e){console.error('Verification email error:',e.message);s.status(502).json({error:'Код илгээж чадсангүй. Gmail тохиргоогоо шалгана уу.'})}
+});
+app.post('/api/register/verify',(q,s)=>{
+ const username=cleanName(q.body.username),key=username.toLowerCase(),code=String(q.body.code||'').trim(),r=pendingRegistrations.get(key);
+ if(!r)return s.status(400).json({error:'Кодын хүсэлт олдсонгүй. Дахин код авна уу.'});
+ if(Date.now()>r.expiresAt){pendingRegistrations.delete(key);return s.status(400).json({error:'Кодын хугацаа дууссан. Дахин код авна уу.'})}
+ if(!/^\d{6}$/.test(code))return s.status(400).json({error:'6 оронтой код оруулна уу.'});
+ const a=Buffer.from(codeHash(code,r.salt),'hex'),b=Buffer.from(r.codeHash,'hex');
+ if(a.length!==b.length||!crypto.timingSafeEqual(a,b)){
+  r.attempts++;if(r.attempts>=5)pendingRegistrations.delete(key);
+  return s.status(400).json({error:r.attempts>=5?'5 удаа буруу код оруулсан тул хүсэлт хүчингүй боллоо.':'Баталгаажуулах код буруу байна.'});
+ }
+ if(users[key]){pendingRegistrations.delete(key);return s.status(409).json({error:'Энэ нэр бүртгэлтэй байна.'})}
+ if(Object.values(users).some(u=>(u.email||'').toLowerCase()===r.email)){pendingRegistrations.delete(key);return s.status(409).json({error:'Энэ Gmail аль хэдийн бүртгэлтэй байна.'})}
+ const salt=crypto.randomBytes(16).toString('hex');
+ users[key]={username:r.username,email:r.email,emailVerified:true,salt,passwordHash:hash(r.password,salt),chips:5000,wins:0,role:'player',banned:false};
+ saveUsers();pendingRegistrations.delete(key);
+ const token=crypto.randomBytes(32).toString('hex');sessions.set(token,r.username);
+ s.json({token,user:{username:r.username,chips:5000}});
+});
 app.post('/api/login',(q,s)=>{const key=cleanName(q.body.username).toLowerCase(),p=String(q.body.password||''),u=users[key];if(!u||hash(p,u.salt)!==u.passwordHash)return s.status(401).json({error:'Нэр эсвэл нууц үг буруу.'});if(u.banned)return s.status(403).json({error:'Энэ бүртгэл хориглогдсон. Админтай холбогдоно уу.'});const token=crypto.randomBytes(32).toString('hex');sessions.set(token,u.username);s.json({token,user:{username:u.username,chips:u.chips}})});
 app.get('/api/me',auth,(q,s)=>{const u=users[q.user.toLowerCase()];if(u.banned)return s.status(403).json({error:'Бүртгэл хориглогдсон.'});s.json({username:u.username,chips:u.chips,wins:u.wins,role:u.role||'player'})});
 const suits=['♠','♥','♦','♣'],ranks=['2','3','4','5','6','7','8','9','10','J','Q','K','A'];function deck(){const a=suits.flatMap(s=>ranks.map((r,i)=>({s,r,v:i+2})));for(let i=a.length-1;i>0;i--){const j=crypto.randomInt(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}

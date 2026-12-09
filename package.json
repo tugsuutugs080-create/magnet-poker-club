@@ -8,7 +8,9 @@
     "start": "node server.js"
   },
   "dependencies": {
+    "dotenv": "^18.0.10",
     "express": "^4.21.2",
+    "nodemailer": "^10.6.5",
     "socket.io": "^4.8.1"
   }
 }

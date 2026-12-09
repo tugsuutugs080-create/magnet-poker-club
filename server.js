@@ -20,7 +20,7 @@ const ADMIN_USERNAME=process.env.ADMIN_USERNAME||'magnetadmin',ADMIN_PASSWORD=pr
 if(!users[ADMIN_USERNAME.toLowerCase()]&&ADMIN_PASSWORD.length>=8){const salt=crypto.randomBytes(16).toString('hex');users[ADMIN_USERNAME.toLowerCase()]={username:ADMIN_USERNAME,salt,passwordHash:hash(ADMIN_PASSWORD,salt),chips:5000,wins:0,role:'admin',banned:false};saveUsers();}
 function auth(req,res,next){const t=(req.headers.authorization||'').replace(/^Bearer\s+/,'');const u=sessions.get(t);if(!u)return res.status(401).json({error:'Нэвтэрнэ үү.'});req.user=u;req.token=t;next()}
 function adminOnly(req,res,next){const u=users[req.user.toLowerCase()];if(!u||u.role!=='admin')return res.status(403).json({error:'Зөвхөн админ ашиглана.'});next()}
-function pubRoom(r){return {code:r.code,host:r.host,started:r.started,fixed:!!r.fixed,minBuyin:r.minBuyin||0,players:[...r.players.values()].map(p=>({username:p.username,chips:p.chips,seat:p.seat||1,host:p.username===r.host,folded:!!p.folded,bet:p.bet||0})),game:r.game?{street:r.game.street,community:r.game.community,pot:r.game.pot,currentBet:r.game.currentBet,turn:r.game.turnId?r.players.get(r.game.turnId)?.username:(pokerOrder(r)[r.game.turn]?.[1]?.username||null),finished:r.game.finished,dealer:r.players.get(r.game.dealerId)?.username||null,smallBlind:r.players.get(pokerOrder(r)[r.game.smallBlind]?.[0])?.username||null,bigBlind:r.players.get(pokerOrder(r)[r.game.bigBlind]?.[0])?.username||null,sb:r.game.sb,bb:r.game.bb}:null}}
+function pubRoom(r){return {code:r.code,host:r.host,started:r.started,fixed:!!r.fixed,minBuyin:r.minBuyin||0,players:[...r.players.values()].map(p=>({username:p.username,chips:p.chips,seat:p.seat||1,host:p.username===r.host,folded:!!p.folded,bet:p.bet||0,totalBet:p.totalBet||0,allIn:!!(r.game&&!r.game.finished&&p.chips===0)})),game:r.game?{street:r.game.street,community:r.game.community,pot:r.game.pot,currentBet:r.game.currentBet,turn:r.game.turnId?r.players.get(r.game.turnId)?.username:(pokerOrder(r)[r.game.turn]?.[1]?.username||null),finished:r.game.finished,dealer:r.players.get(r.game.dealerId)?.username||null,smallBlind:r.players.get(pokerOrder(r)[r.game.smallBlind]?.[0])?.username||null,bigBlind:r.players.get(pokerOrder(r)[r.game.bigBlind]?.[0])?.username||null,sb:r.game.sb,bb:r.game.bb}:null}}
 function broadcastLobby(){io.emit('lobby:update',[...rooms.values()].map(pubRoom))}function broadcast(r){io.to(r.code).emit('room:update',pubRoom(r));broadcastLobby();}
 function leave(socket){
  const code=socketUsers.get(socket.id);if(!code)return;
@@ -70,14 +70,45 @@ function playerSocket(r,name){for(const [id,p] of r.players)if(p.username===name
 function sendPrivate(r){for(const [id,p] of r.players)io.to(id).emit('game:private',{cards:p.cards||[]})}
 function pokerOrder(r){return [...r.players.entries()].sort((a,b)=>a[1].seat-b[1].seat)}
 function awardPoker(r,winners){const g=r.game;if(!g||g.finished)return;const share=Math.floor(g.pot/winners.length);let remainder=g.pot-share*winners.length;winners.forEach((p,i)=>{const won=share+(i===0?remainder:0);p.chips+=won;const u=users[p.username.toLowerCase()];if(u){u.chips=p.chips;u.wins=(u.wins||0)+1}});saveUsers();g.finished=true;r.started=false;io.to(r.code).emit('game:result',{winners:winners.map(p=>p.username),share});broadcast(r);const completed=g;setTimeout(()=>{if(r.game===completed&&!r.started&&r.players.size>=2&&[...r.players.values()].every(p=>p.chips>0))gameStart(r)},6000)}
+function settleSidePots(r){
+ const g=r.game;if(!g||g.finished)return;
+ const contributions=g.contributions||{};
+ const names=Object.keys(contributions);
+ const levels=[...new Set(names.map(n=>Number(contributions[n]||0)).filter(x=>x>0))].sort((a,b)=>a-b);
+ let previous=0,awards=new Map(),won=new Set(),lastRecipients=[];
+ for(const level of levels){
+  const contributors=names.filter(n=>Number(contributions[n]||0)>=level);
+  const amount=(level-previous)*contributors.length;previous=level;
+  if(amount<=0)continue;
+  const contenders=contributors.map(n=>({name:n,p:[...r.players.values()].find(x=>x.username.toLowerCase()===n.toLowerCase())})).filter(x=>x.p&&!x.p.folded);
+  let recipients;
+  if(!contenders.length){if(!lastRecipients.length)continue;recipients=lastRecipients;}
+  else{
+   const ranked=contenders.map(x=>({name:x.name,score:handScore([...x.p.cards,...g.community])})).sort((a,b)=>cmp(b.score,a.score));
+   recipients=ranked.filter(x=>cmp(x.score,ranked[0].score)===0).map(x=>x.name);
+   lastRecipients=recipients.slice();
+   recipients.forEach(n=>won.add(n));
+  }
+  const share=Math.floor(amount/recipients.length),remainder=amount-share*recipients.length;
+  recipients.forEach((n,i)=>awards.set(n,(awards.get(n)||0)+share+(i===0?remainder:0)));
+ }
+ for(const [name,amount] of awards){
+  const p=[...r.players.values()].find(x=>x.username.toLowerCase()===name.toLowerCase());
+  const u=users[name.toLowerCase()];
+  if(p)p.chips+=amount;
+  if(u){u.chips=p?p.chips:Number(u.chips||0)+amount;if(won.has(name))u.wins=(u.wins||0)+1}
+ }
+ saveUsers();g.finished=true;r.started=false;
+ const winners=[...won];
+ io.to(r.code).emit('game:result',{winners,share:[...awards.values()].reduce((a,b)=>a+b,0)});
+ broadcast(r);
+ const completed=g;setTimeout(()=>{if(r.game===completed&&!r.started&&r.players.size>=2&&[...r.players.values()].every(p=>p.chips>0))gameStart(r)},6000);
+}
 function advancePokerStreet(r){
  const g=r.game;if(!g||g.finished)return;
  const remaining=[...r.players.values()].filter(p=>!p.folded);
  if(remaining.length===1){awardPoker(r,remaining);return}
- if(g.street==='River'){
-  const ranked=remaining.map(p=>({p,score:handScore([...p.cards,...g.community])})).sort((a,b)=>cmp(b.score,a.score));
-  awardPoker(r,ranked.filter(x=>cmp(x.score,ranked[0].score)===0).map(x=>x.p));return
- }
+ if(g.street==='River'){settleSidePots(r);return}
  if(g.street==='Pre-flop'){g.community.push(g.deck.pop(),g.deck.pop(),g.deck.pop());g.street='Flop'}
  else if(g.street==='Flop'){g.community.push(g.deck.pop());g.street='Turn'}
  else if(g.street==='Turn'){g.community.push(g.deck.pop());g.street='River'}
@@ -97,9 +128,9 @@ function gameStart(r){
  if(n<2)return;
  const dealer=Number(r.nextDealer||0)%n,small=n===2?dealer:(dealer+1)%n,big=n===2?(dealer+1)%n:(dealer+2)%n;
  const sb=Math.max(1,Math.floor((r.minBuyin||200)*0.05)),bb=sb*2;
- r.game={street:'Pre-flop',community:[],pot:0,currentBet:bb,turn:(big+1)%n,turnId:order[(big+1)%n][0],dealer,dealerId:order[dealer][0],smallBlind:small,bigBlind:big,finished:false,deck:d,actions:0,sb,bb,acted:[],round:0};
- arr.forEach(p=>{p.cards=[d.pop(),d.pop()];p.folded=false;p.bet=0;p.chips=Number(users[p.username.toLowerCase()]?.chips??p.chips??5000)});
- for(const i of [small,big]){const p=arr[i],amount=Math.min(p.chips,i===small?sb:bb);p.chips-=amount;p.bet=amount;const u=users[p.username.toLowerCase()];if(u)u.chips=p.chips;r.game.pot+=amount}
+ r.game={street:'Pre-flop',community:[],pot:0,currentBet:bb,turn:(big+1)%n,turnId:order[(big+1)%n][0],dealer,dealerId:order[dealer][0],smallBlind:small,bigBlind:big,finished:false,deck:d,actions:0,sb,bb,acted:[],round:0,contributions:{}};
+ arr.forEach(p=>{p.cards=[d.pop(),d.pop()];p.folded=false;p.bet=0;p.totalBet=0;p.chips=Number(users[p.username.toLowerCase()]?.chips??p.chips??5000)});
+ for(const i of [small,big]){const p=arr[i],amount=Math.min(p.chips,i===small?sb:bb);p.chips-=amount;p.bet=amount;p.totalBet=amount;r.game.contributions[p.username]=(r.game.contributions[p.username]||0)+amount;const u=users[p.username.toLowerCase()];if(u)u.chips=p.chips;r.game.pot+=amount}
  r.game.currentBet=Math.max(...arr.map(p=>p.bet));r.nextDealer=(dealer+1)%n;r.started=true;saveUsers();sendPrivate(r);broadcast(r);
  io.to(r.code).emit('game:message',{text:'Тоглолт эхэллээ · Dealer: '+arr[dealer].username+' · Small Blind: '+arr[small].username+' · Big Blind: '+arr[big].username})
 }
@@ -109,7 +140,7 @@ io.on('connection',socket=>{socketUsers.set(socket.id,socket.data.username);
  socket.on('room:create',(ack=()=>{})=>{leave(socket);let code;do{code=crypto.randomBytes(3).toString('hex').toUpperCase()}while(rooms.has(code));const name=socket.data.username,u=users[name.toLowerCase()],r={code,host:name,started:false,players:new Map(),game:null};rooms.set(code,r);r.players.set(socket.id,{username:name,chips:u.chips,seat:1,cards:[],bet:0,folded:false});socket.join(code);socketUsers.set(socket.id,code);broadcast(r);ack({ok:true,room:pubRoom(r)});if(r.players.size>=2&&!r.started)gameStart(r)});
  socket.on('room:join',(raw,ack=()=>{})=>{const code=String(typeof raw==='object'?raw.code:raw||'').trim().toUpperCase(),r=rooms.get(code);if(!r)return ack({ok:false,error:'Өрөө олдсонгүй.'});if(r.started)return ack({ok:false,error:'Тоглолт эхэлсэн өрөөнд нэгдэх боломжгүй.'});const account=users[socket.data.username.toLowerCase()];if(r.minBuyin&&Number(account?.chips||0)<r.minBuyin)return ack({ok:false,error:`Энэ ширээнд суухад дор хаяж ${r.minBuyin.toLocaleString()} CHIP хэрэгтэй. Таны үлдэгдэл: ${Number(account?.chips||0).toLocaleString()} CHIP.`});if([...r.players.values()].some(p=>p.username===socket.data.username))return ack({ok:false,error:'Та энэ өрөөнд байна.'});const requested=typeof raw==='object'?Number(raw.seat):0;const seat=requested||Array.from({length:9},(_,i)=>i+1).find(n=>![...r.players.values()].some(p=>p.seat===n));if(!Number.isInteger(seat)||seat<1||seat>9)return ack({ok:false,error:'Суудлын дугаар буруу байна.'});if([...r.players.values()].some(p=>p.seat===seat))return ack({ok:false,error:'Энэ суудал аль хэдийн эзлэгдсэн байна.'});if(r.players.size>=9)return ack({ok:false,error:'Өрөө дүүрсэн (9 тоглогч).'});leave(socket);if(r.fixed&&r.players.size===0)r.host=socket.data.username;const u=users[socket.data.username.toLowerCase()];r.players.set(socket.id,{username:socket.data.username,chips:u.chips,seat,cards:[],bet:0,folded:false});socket.join(code);socketUsers.set(socket.id,code);broadcast(r);ack({ok:true,room:pubRoom(r)});if(r.players.size>=2&&!r.started)gameStart(r)});
  socket.on('room:start',(ack=()=>{})=>{const r=rooms.get(socketUsers.get(socket.id));if(!r)return ack({ok:false,error:'Өрөө олдсонгүй.'});if(r.started)return ack({ok:false,error:'Тоглолт аль хэдийн эхэлсэн.'});if(r.players.size<2)return ack({ok:false,error:'Дор хаяж 2 тоглогч шаардлагатай.'});gameStart(r);ack({ok:true})});
- socket.on('game:action',(data={},ack=()=>{})=>{const r=rooms.get(socketUsers.get(socket.id)),p=r&&r.players.get(socket.id),g=r?.game;if(!r||!p||!g||g.finished)return ack({ok:false,error:'Тоглолт идэвхгүй.'});const order=pokerOrder(r),live=order.filter(([id,x])=>!x.folded),idx=live.findIndex(([id])=>id===socket.id);if(idx<0)return ack({ok:false,error:'Та энэ үеэс хасагдсан байна.'});const expectedId=g.turnId||live[g.turn%live.length]?.[0];const expected=order.find(([id])=>id===expectedId);if(!expected||expectedId!==socket.id)return ack({ok:false,error:'Ээлж '+(expected?.[1].username||'өөр тоглогч')+'-ийнх.'});const action=String(data.action||''),owed=Math.max(0,g.currentBet-p.bet);if(action==='fold'){p.folded=true}else if(action==='check'){if(owed>0)return ack({ok:false,error:'Check боломжгүй. Call эсвэл Fold хийнэ үү.'})}else if(action==='call'||action==='raise'){let desired=action==='call'?g.currentBet:Math.max(g.currentBet+1,Math.floor(Number(data.amount)||g.currentBet+100));if(action==='raise'&&desired<=g.currentBet)return ack({ok:false,error:'Raise нь одоогийн бооцооноос их байх ёстой.'});const diff=Math.min(p.chips,Math.max(0,desired-p.bet));if(action==='call'&&diff<owed)return ack({ok:false,error:'CHIP хүрэлцэхгүй. Одоогоор All-in дэмжихгүй.'});if(action==='raise'&&diff<Math.max(0,desired-p.bet))return ack({ok:false,error:'Raise хийх CHIP хүрэлцэхгүй.'});p.chips-=diff;p.bet+=diff;g.pot+=diff;if(action==='raise'&&p.bet>g.currentBet){g.currentBet=p.bet;g.acted=[]}}else return ack({ok:false,error:'Үйлдэл буруу.'});if(!g.acted.includes(socket.id))g.acted.push(socket.id);const saved=users[p.username.toLowerCase()];if(saved){saved.chips=p.chips;saveUsers()}const remaining=[...r.players.values()].filter(x=>!x.folded);io.to(r.code).emit('game:message',{text:p.username+': '+action.toUpperCase()});if(remaining.length<=1){awardPoker(r,remaining);ack({ok:true});return}const active=order.filter(([id,x])=>!x.folded&&x.chips>0);const complete=active.every(([id,x])=>g.acted.includes(id)&&x.bet===g.currentBet);if(complete){advancePokerStreet(r)}else{const now=order.filter(([id,x])=>!x.folded),cur=order.findIndex(([id])=>id===socket.id);let next=-1;for(let k=1;k<=order.length;k++){const j=(cur+k)%order.length,[id,x]=order[j];if(x&&!x.folded&&x.chips>0&&!g.acted.includes(id)){next=j;break}}if(next<0){if(now.every(([id,x])=>x.chips===0||g.acted.includes(id)))advancePokerStreet(r);else{const candidate=now.find(([id,x])=>x.chips>0);if(candidate){g.turn=order.findIndex(([id])=>id===candidate[0]);g.turnId=candidate[0]}broadcast(r)}}else{g.turn=next;g.turnId=order[next][0];broadcast(r)}}ack({ok:true})});
+ socket.on('game:action',(data={},ack=()=>{})=>{const r=rooms.get(socketUsers.get(socket.id)),p=r&&r.players.get(socket.id),g=r?.game;if(!r||!p||!g||g.finished)return ack({ok:false,error:'Тоглолт идэвхгүй.'});const order=pokerOrder(r),live=order.filter(([id,x])=>!x.folded),idx=live.findIndex(([id])=>id===socket.id);if(idx<0)return ack({ok:false,error:'Та энэ үеэс хасагдсан байна.'});const expectedId=g.turnId||live[g.turn%live.length]?.[0];const expected=order.find(([id])=>id===expectedId);if(!expected||expectedId!==socket.id)return ack({ok:false,error:'Ээлж '+(expected?.[1].username||'өөр тоглогч')+'-ийнх.'});const action=String(data.action||''),owed=Math.max(0,g.currentBet-p.bet);if(action==='fold'){p.folded=true}else if(action==='check'){if(owed>0)return ack({ok:false,error:'Check боломжгүй. Call эсвэл Fold хийнэ үү.'})}else if(action==='call'||action==='raise'||action==='allin'){let desired=action==='call'?g.currentBet:action==='allin'?p.bet+p.chips:Math.max(g.currentBet+1,Math.floor(Number(data.amount)||g.currentBet+100));if(action==='raise'&&desired<=g.currentBet)return ack({ok:false,error:'Raise нь одоогийн бооцооноос их байх ёстой.'});let diff=action==='allin'?p.chips:Math.min(p.chips,Math.max(0,desired-p.bet));if(action==='raise'&&diff<Math.max(0,desired-p.bet))return ack({ok:false,error:'Raise хийх CHIP хүрэлцэхгүй.'});p.chips-=diff;p.bet+=diff;p.totalBet=(p.totalBet||0)+diff;g.contributions[p.username]=(g.contributions[p.username]||0)+diff;g.pot+=diff;if(p.bet>g.currentBet){g.currentBet=p.bet;if(action==='raise'||action==='allin')g.acted=[]}}else return ack({ok:false,error:'Үйлдэл буруу.'});if(!g.acted.includes(socket.id))g.acted.push(socket.id);const saved=users[p.username.toLowerCase()];if(saved){saved.chips=p.chips;saveUsers()}const remaining=[...r.players.values()].filter(x=>!x.folded);io.to(r.code).emit('game:message',{text:p.username+': '+action.toUpperCase()});if(remaining.length<=1){awardPoker(r,remaining);ack({ok:true});return}const active=order.filter(([id,x])=>!x.folded&&x.chips>0);const complete=active.every(([id,x])=>g.acted.includes(id)&&x.bet===g.currentBet);if(complete){advancePokerStreet(r)}else{const now=order.filter(([id,x])=>!x.folded),cur=order.findIndex(([id])=>id===socket.id);let next=-1;for(let k=1;k<=order.length;k++){const j=(cur+k)%order.length,[id,x]=order[j];if(x&&!x.folded&&x.chips>0&&!g.acted.includes(id)){next=j;break}}if(next<0){if(now.every(([id,x])=>x.chips===0||g.acted.includes(id)))advancePokerStreet(r);else{const candidate=now.find(([id,x])=>x.chips>0);if(candidate){g.turn=order.findIndex(([id])=>id===candidate[0]);g.turnId=candidate[0]}broadcast(r)}}else{g.turn=next;g.turnId=order[next][0];broadcast(r)}}ack({ok:true})});
  socket.on('game:advance',(ack=()=>{})=>ack({ok:false,error:'Дараагийн үе автоматаар эхэлнэ.'}));
  socket.on('room:leave',()=>{const code=socketUsers.get(socket.id);if(code)socket.leave(code);leave(socket)});socket.on('disconnect',()=>leave(socket));
 });

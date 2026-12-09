@@ -23,6 +23,41 @@ table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:9px;bord
 @media(min-width:760px){main{grid-template-columns:1fr 330px}.wide{grid-column:1/-1}}
 
 #authPanel{max-width:520px;margin:22px auto}.authTabs{display:flex;gap:8px;margin-bottom:12px}.authTabs button{flex:1}.field{width:100%;margin:5px 0}.roomCode{font-size:26px;letter-spacing:5px;color:var(--gold);font-weight:800}.playerline{padding:8px;border-bottom:1px solid #315340}.status{color:#8ee0a8}
+.lobby-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-top:12px}
+.lobby-card{background:#0a1b13;border:1px solid #42634d;border-radius:13px;padding:13px}
+.lobby-card h3{margin:0 0 7px;color:var(--gold)}
+.seat-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:14px 0}
+.seat{min-height:82px;background:#173b29;color:white;border:1px solid #52785d;border-radius:12px;padding:7px;font-size:13px}
+.seat.occupied{background:#422b25;border-color:#9b684d;color:#ffd6bd}
+.seat.selected{outline:3px solid var(--gold);background:#5a4922}
+.seat small{display:block;color:#c8d5ca;font-size:11px;margin-top:4px}
+#seatArea{margin-top:14px;padding:14px;background:#0a1b13;border:1px solid #42634d;border-radius:14px}
+.lobby-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-top:12px}
+.lobby-card{background:#0a1b13;border:1px solid #42634d;border-radius:13px;padding:13px}
+.lobby-card h3{margin:0 0 7px;color:var(--gold)}
+.seat-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:14px 0}
+.seat{min-height:82px;background:#173b29;color:white;border:1px solid #52785d;border-radius:12px;padding:7px;font-size:13px}
+.seat.occupied{background:#422b25;border-color:#9b684d;color:#ffd6bd}
+.seat.selected{outline:3px solid var(--gold);background:#5a4922}
+.seat small{display:block;color:#c8d5ca;font-size:11px;margin-top:4px}
+#seatArea{margin-top:14px;padding:14px;background:#0a1b13;border:1px solid #42634d;border-radius:14px}
+
+.poker-table{position:relative;min-height:520px;border:12px solid #684326!important;border-radius:48%/38%!important;background:radial-gradient(ellipse at center,#168653 0%,#075b37 65%,#034329 100%)!important;box-shadow:inset 0 0 0 5px #c49a48,inset 0 0 35px #001d12,0 12px 25px #0009;margin:20px 0;padding:0!important;overflow:hidden}
+.table-center{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:70%;text-align:center}
+.poker-seat.occupied-seat{background:linear-gradient(145deg,#795326,#38200d);border-color:#ffe08a}.poker-seat{position:absolute;z-index:2;min-width:86px;max-width:112px;padding:9px 5px;border:2px solid #d7b45c;border-radius:12px;background:linear-gradient(145deg,#173d2c,#071b12);color:#fff;font-size:11px;text-align:center;box-shadow:0 4px 10px #0009}
+.seat-top{top:3%;left:50%;transform:translateX(-50%)}
+.seat-top-right{top:13%;right:7%}
+.seat-right-top{top:36%;right:1%}
+.seat-right-bottom{bottom:25%;right:1%}
+.seat-bottom-right{bottom:5%;right:15%}
+.seat-bottom{bottom:2%;left:50%;transform:translateX(-50%)}
+.seat-bottom-left{bottom:5%;left:15%}
+.seat-left-bottom{bottom:25%;left:1%}
+.seat-left-top{top:36%;left:1%}
+.poker-table .cards{min-height:58px;gap:5px}
+.poker-table .card{width:38px;height:54px;font-size:17px}
+@media(max-width:520px){.poker-table{min-height:430px;border-width:8px!important}.poker-seat{min-width:70px;max-width:88px;padding:7px 3px;font-size:10px}.table-center{width:76%}.poker-table .card{width:31px;height:45px;font-size:14px}.seat-top-right{right:5%}.seat-bottom-right{right:9%}.seat-bottom-left{left:9%}}
+.my-table-cards{position:absolute;bottom:17%;left:50%;transform:translateX(-50%);z-index:3;text-align:center;width:100%;pointer-events:none}.my-table-cards .cards{min-height:55px;margin:5px}.my-table-cards .card{width:39px;height:55px}@media(max-width:520px){.my-table-cards{bottom:17%}.my-table-cards .card{width:34px;height:48px}}
 </style></head>
 <body>
 <header><img id="siteLogo" alt="Site logo"><h1 id="siteTitle">MAGNET POKER CLUB</h1><img id="heroImage" alt="Нүүр зураг"><p id="siteSubtitle">Texas Hold’em · Virtual CHIP demo</p><p id="siteNotice" class="muted"></p></header>
@@ -47,39 +82,64 @@ table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:9px;bord
 <section class="panel wide" id="roomPanel">
  <div class="row between"><div><h2>Өрөөний удирдлага</h2><div class="muted" id="accountInfo"></div></div><button class="secondary" id="logout">Гарах</button></div>
  <div class="row" style="margin:12px 0"><button id="createRoom">Өрөө үүсгэх (Host)</button><input id="joinCode" placeholder="Өрөөний код" maxlength="6" style="text-transform:uppercase"><button class="secondary" id="joinRoom">Өрөөнд орох</button><button class="secondary" id="leaveRoom">Өрөөнөөс гарах</button></div>
- <div id="roomInfo" class="muted">Та одоогоор өрөөнд ороогүй байна.</div>
- <div id="roomPlayers"></div><div class="row" style="margin-top:12px"><button id="hostStart" disabled>Host: Тоглолт эхлүүлэх</button><span class="muted" id="roomMessage"></span></div>
- <p class="muted">Өрөө, карт тараалт, нийтийн хөзөр, CHIP бооцоо, тоглогчийн fold/call/raise болон үр дүн серверээр синхрончлогдоно. CHIP нь зөвхөн виртуал оноо.</p>
-</section>
-<section class="panel">
- <div class="row between"><h2>Тоглоомын ширээ</h2><span class="stat" id="pot">Pot: 0 CHIP</span></div>
- <div class="table">
-  <div class="muted">НИЙТИЙН ХӨЗӨР</div><div class="cards" id="community"></div>
-  <div class="muted" id="stage">Тоглолт эхлээгүй</div>
-  <div id="message"></div>
+ <div class="panel" style="background:#0b1b13">
+  <div class="row between"><h2>♠ POKER LOBBY</h2><button class="secondary" id="refreshLobby">Шинэчлэх</button></div>
+  <p class="muted">Нээлттэй ширээг сонгоод сул суудлаа сонгон сууна уу.</p>
+  <div id="lobbyList" class="lobby-grid">Ширээнүүд ачаалж байна...</div>
+  <div id="seatArea" class="hidden">
+   <h3 id="seatTitle">Суудал сонгох</h3>
+   <p class="muted">Ногоон суудал сул · Бор суудал эзэнтэй</p>
+   <div id="seatGrid" class="seat-grid"></div>
+   <div class="row between"><span id="seatMessage" class="muted">Сул суудал сонгоно уу.</span><button id="confirmSeat" disabled>СУУХ</button></div>
+  </div>
  </div>
- <div class="row" style="margin-top:14px"><button id="deal">Шинэ тоглолт эхлүүлэх</button><button class="secondary" id="next" disabled>Дараагийн үе (Host)</button><button class="secondary" id="reveal" disabled>Үр дүн (Host)</button></div>
+ <div id="roomInfo" class="muted">Та одоогоор өрөөнд ороогүй байна.</div>
+ <div id="roomPlayers"></div><div class="row" style="margin-top:12px"><span class="muted" id="roomMessage">2 тоглогч суухад тоглолт автоматаар эхэлнэ.</span></div>
+</section>
+<section class="panel" id="tablePanel">
+ <div class="row between"><h2>Тоглоомын ширээ</h2><span class="stat">♠ MAGNET TABLE</span></div>
+ <div class="table poker-table">
+  <div class="poker-seat seat-top" id="tableSeat5">Сул суудал</div>
+  <div class="poker-seat seat-left-top" id="tableSeat4">Сул суудал</div>
+  <div class="poker-seat seat-left-bottom" id="tableSeat3">Сул суудал</div>
+  <div class="poker-seat seat-bottom-left" id="tableSeat2">Сул суудал</div>
+  <div class="poker-seat seat-bottom" id="tableSeat1">Сул суудал</div>
+  <div class="poker-seat seat-bottom-right" id="tableSeat9">Сул суудал</div>
+  <div class="poker-seat seat-right-bottom" id="tableSeat8">Сул суудал</div>
+  <div class="poker-seat seat-right-top" id="tableSeat7">Сул суудал</div>
+  <div class="poker-seat seat-top-right" id="tableSeat6">Сул суудал</div>
+  <div class="table-center">
+   <div class="muted">♠ НИЙТИЙН ХӨЗӨР ♠</div>
+   <div class="cards" id="community"></div>
+   <div class="stat" id="pot">Pot: 0 CHIP</div>
+   <div class="muted" id="stage">Тоглолт эхлээгүй</div>
+   <div id="message"></div>
+   <div class="my-table-cards"><div class="muted">ТАНЫ ХӨЗӨР</div><div class="cards" id="tableMyCards"><span class="muted">Тоглолт эхлэхийг хүлээнэ үү</span></div></div>
+  </div>
+ </div>
+ <div class="row" style="margin-top:14px"><span class="muted">Тоглолт автоматаар явагдана.</span></div>
  <div class="game-actions"><button class="secondary" id="checkBtn">Check</button><button class="secondary" id="callBtn">Call</button><input id="raiseAmount" type="number" min="1" value="100" aria-label="Raise CHIP"><button id="raiseBtn">Raise</button><button class="secondary" id="foldBtn">Fold</button></div>
  <p class="muted">Олон төхөөрөмжийн өрөөний тоглолт серверээр синхрончлогдоно. Хөзрийн хувийн мэдээллийг зөвхөн тухайн тоглогчид илгээнэ.</p>
 </section>
-<aside class="panel">
+<aside class="panel" id="playersPanel">
  <h2>Тоглогч нэмэх</h2>
  <div class="row"><input id="playerName" placeholder="Тоглогчийн нэр"><button id="add">Нэмэх</button></div>
  <div class="muted">Эхлэх CHIP: 5,000</div>
  <div id="players"></div>
 </aside>
-<section class="panel wide">
+<section class="panel wide nav-screen-hidden" id="cardsPanel">
  <h2>Миний хөзөр</h2><div class="row"><select id="who"></select><button id="show">Хөзрөө харах</button></div>
  <div class="cards" id="mycards"><span class="muted">Тоглогч сонгоод хөзрөө харна уу.</span></div>
  <p class="muted">Таны хөзөр зөвхөн таны төхөөрөмжид харагдана.</p>
 </section>
-<section class="panel wide">
+<section class="panel wide" id="chipPanel">
  <h2>CHIP хүснэгт</h2><table><thead><tr><th>Тоглогч</th><th>Үлдэгдэл</th><th>Хожил</th></tr></thead><tbody id="leaderboard"></tbody></table>
 </section>
+<section class="panel wide" id="profilePanel"><h2>♙ Миний Profile</h2><p class="muted">Бүртгэлийн мэдээлэл болон тохиргоо</p></section>
 </main>
 <script src="/socket.io/socket.io.js"></script>
 <script>
-const authPanel=document.getElementById("authPanel"), gameMain=document.getElementById("gameMain");let authMode="login",token=localStorage.getItem("magnetToken"),socket=null,currentRoom=null,myName="";
+const authPanel=document.getElementById("authPanel"), gameMain=document.getElementById("gameMain");let authMode="login",token=localStorage.getItem("magnetToken"),socket=null,currentRoom=null,myName="",lobbyRooms=[],selectedLobbyRoom=null,selectedSeat=null;
 const authMsg=t=>document.getElementById("authMessage").textContent=t;
 function setAuthMode(m){authMode=m;document.getElementById("authSubmit").textContent=m==="login"?"Нэвтрэх":"Бүртгүүлэх";document.getElementById("loginTab").className=m==="login"?"":"secondary";document.getElementById("registerTab").className=m==="register"?"":"secondary";document.getElementById("authPass").autocomplete=m==="login"?"current-password":"new-password";authMsg("")}
 document.getElementById("loginTab").onclick=()=>setAuthMode("login");document.getElementById("registerTab").onclick=()=>setAuthMode("register");
@@ -126,15 +186,85 @@ async function loadAdmin(){
  }catch(e){target.textContent=e.message;if(message)message.textContent=e.message;}
 }
 
-function connect(){socket=io({auth:{token}});socket.on("site:settings",()=>loadSiteSettings());socket.on("connect_error",e=>{authMsg(e.message);});socket.on("room:update",r=>showRoom(r));socket.on("room:started",({room})=>showRoom(room));socket.on("game:private",d=>{myPrivateCards=d.cards||[];document.getElementById("mycards").innerHTML=myPrivateCards.map(card).join("")});socket.on("game:message",d=>document.getElementById("message").textContent=d.text);socket.on("game:result",d=>document.getElementById("message").textContent=`Хожигч: ${d.winners.join(", ")} · ${d.share} CHIP`);socket.on("room:closed",d=>{currentRoom=null;document.getElementById("roomInfo").textContent=d.message;document.getElementById("roomPlayers").innerHTML=""});socket.on("account:banned",d=>{alert(d.message);document.getElementById("logout").click()});}
-function showRoom(r){currentRoom=r;document.getElementById("roomInfo").innerHTML=`Өрөө: <span class="roomCode">${r.code}</span> · Host: <b>${r.host}</b> · ${r.started?"Тоглолт эхэлсэн":"Хүлээж байна"}`;document.getElementById("roomPlayers").innerHTML=r.players.map(p=>`<div class="playerline">${p.username} ${p.host?"<span class=status>· HOST</span>":""}</div>`).join("");document.getElementById("hostStart").disabled=r.host!==myName||r.started||r.players.length<2;document.getElementById("deal").disabled=r.host!==myName||r.started;document.getElementById("roomMessage").textContent=`${r.players.length}/9 тоглогч`;players=r.players.map(p=>({name:p.username,chips:p.chips,wins:0}));render();if(r.game){document.getElementById("stage").textContent=r.game.street;document.getElementById("community").innerHTML=(r.game.community||[]).map(card).join("");document.getElementById("pot").textContent=`Pot: ${Number(r.game.pot||0).toLocaleString()} CHIP`;document.getElementById("next").disabled=r.host!==myName||r.game.finished;document.getElementById("reveal").disabled=r.host!==myName||r.game.finished;}}
-async function enter(){try{const d=await api("/api/me");myName=d.username;authPanel.classList.add("hidden");gameMain.classList.remove("hidden");document.getElementById("adminPanel").classList.toggle("hidden",d.role!=="admin");if(d.role==="admin"){loadAdmin();loadAdminRooms()}document.getElementById("accountInfo").textContent=`Нэвтэрсэн: ${d.username} · ${d.chips.toLocaleString()} CHIP`;connect()}catch(e){localStorage.removeItem("magnetToken");token=null;authPanel.classList.remove("hidden");gameMain.classList.add("hidden");authMsg(e.message)}}
+function connect(){socket=io({auth:{token}});socket.on("site:settings",()=>loadSiteSettings());socket.on("connect",()=>socket.emit("lobby:list",renderLobby));socket.on("lobby:update",renderLobby);socket.on("connect_error",e=>{authMsg(e.message);});socket.on("room:update",r=>showRoom(r));socket.on("room:started",({room})=>showRoom(room));socket.on("game:private",d=>{myPrivateCards=d.cards||[];document.getElementById("mycards").innerHTML=myPrivateCards.map(card).join("");document.getElementById("tableMyCards").innerHTML=myPrivateCards.map(card).join("")});socket.on("game:message",d=>document.getElementById("message").textContent=d.text);socket.on("game:result",d=>document.getElementById("message").textContent=`Хожигч: ${d.winners.join(", ")} · ${d.share} CHIP`);socket.on("room:closed",d=>{currentRoom=null;document.getElementById("roomInfo").textContent=d.message;document.getElementById("roomPlayers").innerHTML=""});socket.on("account:banned",d=>{alert(d.message);document.getElementById("logout").click()});}
+
+function renderLobby(list){
+ lobbyRooms=Array.isArray(list)?list:[];
+ const el=document.getElementById("lobbyList");
+ if(!lobbyRooms.length){el.innerHTML='<span class="muted">Одоогоор ширээ алга.</span>';return}
+ const levels=[100,500,1000,2500,5000,10000];
+ const money=n=>Number(n||0).toLocaleString();
+ const card=r=>'<div class="lobby-card"><h3>♠ Ширээ '+escapeHtml(r.code)+'</h3><div class="muted">Хамгийн бага CHIP: <b>'+money(r.minBuyin)+' CHIP</b><br>Суудал: '+r.players.length+'/9<br>Host: '+escapeHtml(r.host)+'<br>'+(r.started?'Тоглолт эхэлсэн':'Нээлттэй')+'</div><button class="secondary" style="width:100%;margin-top:10px" data-open-table="'+escapeHtml(r.code)+'">Ширээ харах / Суудал сонгох</button></div>';
+ let html='';
+ levels.forEach(level=>{
+  const group=lobbyRooms.filter(r=>r.fixed&&Number(r.minBuyin)===level);
+  if(!group.length)return;
+  html+='<div class="lobby-level"><h2>♛ '+money(level)+' CHIP түвшин <small>('+group.length+' ширээ)</small></h2><div class="lobby-grid">'+group.map(card).join('')+'</div></div>';
+ });
+ const extra=lobbyRooms.filter(r=>!r.fixed);
+ if(extra.length)html+='<div class="lobby-level"><h2>Бусад ширээ</h2><div class="lobby-grid">'+extra.map(card).join('')+'</div></div>';
+ el.innerHTML=html||'<span class="muted">Ширээ олдсонгүй.</span>';
+ el.querySelectorAll("[data-open-table]").forEach(b=>b.onclick=()=>openSeatPicker(b.dataset.openTable));
+ if(selectedLobbyRoom){const fresh=lobbyRooms.find(r=>r.code===selectedLobbyRoom.code);if(fresh){selectedLobbyRoom=fresh;drawSeats(fresh)}else{selectedLobbyRoom=null;selectedSeat=null;document.getElementById("seatArea").classList.add("hidden")}}
+}
+function openSeatPicker(code){
+ const r=lobbyRooms.find(x=>x.code===code);
+ if(!r)return;
+ selectedLobbyRoom=r;selectedSeat=null;
+ document.getElementById("seatArea").classList.remove("hidden");
+ drawSeats(r);
+ document.getElementById("seatArea").scrollIntoView({behavior:"smooth",block:"center"});
+}
+function drawSeats(r){
+ document.getElementById("seatTitle").textContent="♠ "+r.code+" · СУУДАЛ СОНГОХ";
+ const grid=document.getElementById("seatGrid");
+ grid.innerHTML=Array.from({length:9},(_,i)=>{
+  const seatNo=i+1;
+  const p=r.players.find(x=>(Number(x.seat)||r.players.indexOf(x)+1)===seatNo);
+  const chosen=selectedSeat===seatNo;
+  return '<button type="button" class="seat '+(p?'occupied':'')+(chosen?' selected':'')+'" data-seat="'+seatNo+'" '+(p||r.started?'disabled':'')+'>'+(p?'● '+escapeHtml(p.username):'＋ Сул суудал')+'<small>'+(p?(Number(p.chips)||0).toLocaleString()+' CHIP':'Суудал '+seatNo)+'</small></button>';
+ }).join('');
+ grid.querySelectorAll("[data-seat]").forEach(b=>b.onclick=()=>{selectedSeat=Number(b.dataset.seat);drawSeats(r)});
+ const already=r.players.some(p=>p.username===myName);
+ const btn=document.getElementById("confirmSeat");
+ btn.disabled=selectedSeat===null||already||r.started;
+ document.getElementById("seatMessage").textContent=already?"Та энэ ширээнд аль хэдийн суусан байна.":r.started?"Тоглолт эхэлсэн байна.":selectedSeat?"Суудал "+selectedSeat+" сонгогдлоо.":"Сул суудал сонгоно уу.";
+}
+
+function showRoom(r){
+ currentRoom=r;
+ document.getElementById("roomInfo").innerHTML=`Өрөө: <span class="roomCode">${escapeHtml(r.code)}</span> · Host: <b>${escapeHtml(r.host)}</b> · ${r.started?"Тоглолт эхэлсэн":"Хүлээж байна"}`;
+ document.getElementById("roomPlayers").innerHTML=r.players.map(p=>`<div class="playerline">${escapeHtml(p.username)} · ${Number(p.chips||0).toLocaleString()} CHIP ${p.username===r.host?"<span class=status>· HOST</span>":""}</div>`).join("");
+ for(let n=1;n<=9;n++){
+  const el=document.getElementById("tableSeat"+n);
+  if(!el)continue;
+  const p=r.players.find(x=>Number(x.seat)===n);
+  el.innerHTML=p?`♟ ${escapeHtml(p.username)}<br><b>${Number(p.chips||0).toLocaleString()} CHIP</b><br>${r.game?(p.username===r.game.dealer?"<small>D</small> ":"")+(p.username===r.game.smallBlind?"<small>SB</small> ":"")+(p.username===r.game.bigBlind?"<small>BB</small> ":"")+(p.username===r.game.turn?"<small>TURN</small> ":"")+(p.folded?"<small>FOLD</small>":""):""}`:"＋ Сул суудал";
+  el.classList.toggle("occupied-seat",!!p);
+  el.style.cursor=p||r.started?'not-allowed':'pointer';
+  el.disabled=!!p||r.started;
+  el.onclick=()=>{if(!p&&!r.started)openSeatPicker(r.code)};
+
+ }
+ if(document.getElementById("hostStart"))document.getElementById("hostStart").disabled=true;
+ if(document.getElementById("deal"))document.getElementById("deal").disabled=true;
+ document.getElementById("roomMessage").textContent=`${r.players.length}/9 тоглогч`;
+ players=r.players.map(p=>({name:p.username,chips:Number(p.chips||0),wins:0}));
+ render();
+ document.getElementById("community").innerHTML=(r.game?.community||[]).map(card).join("");
+ document.getElementById("stage").textContent=r.game?.street||"Тоглолт эхлээгүй";
+ document.getElementById("pot").textContent=`Pot: ${Number(r.game?.pot||0).toLocaleString()} CHIP`;
+ if(document.getElementById("next"))document.getElementById("next").disabled=true;
+ if(document.getElementById("reveal"))document.getElementById("reveal").disabled=true;
+}async function enter(){try{const d=await api("/api/me");myName=d.username;authPanel.classList.add("hidden");gameMain.classList.remove("hidden");if(window.showScreen)window.showScreen("home");document.getElementById("adminPanel").classList.toggle("hidden",d.role!=="admin");if(d.role==="admin"){loadAdmin();loadAdminRooms()}document.getElementById("accountInfo").textContent=`Нэвтэрсэн: ${d.username} · ${d.chips.toLocaleString()} CHIP`;connect()}catch(e){localStorage.removeItem("magnetToken");token=null;authPanel.classList.remove("hidden");gameMain.classList.add("hidden");authMsg(e.message)}}
 document.getElementById("authSubmit").onclick=async()=>{try{const username=document.getElementById("authName").value,password=document.getElementById("authPass").value;const d=await api(authMode==="login"?"/api/login":"/api/register",{username,password});token=d.token;localStorage.setItem("magnetToken",token);authMsg("");enter()}catch(e){authMsg(e.message)}};
 document.getElementById("logout").onclick=()=>{if(socket)socket.disconnect();token=null;localStorage.removeItem("magnetToken");currentRoom=null;players=[];render();gameMain.classList.add("hidden");authPanel.classList.remove("hidden");setAuthMode("login")};
 document.getElementById("createRoom").onclick=()=>socket?.emit("room:create",d=>{if(!d.ok)document.getElementById("roomMessage").textContent=d.error;else showRoom(d.room)});
-document.getElementById("joinRoom").onclick=()=>socket?.emit("room:join",document.getElementById("joinCode").value,d=>{document.getElementById("roomMessage").textContent=d.ok?"Өрөөнд амжилттай нэгдлээ":d.error;if(d.ok)showRoom(d.room)});
-document.getElementById("leaveRoom").onclick=()=>{socket?.emit("room:leave");currentRoom=null;players=[];render();document.getElementById("deal").disabled=false;document.getElementById("roomInfo").textContent="Та өрөөнд ороогүй байна.";document.getElementById("roomPlayers").innerHTML="";document.getElementById("hostStart").disabled=true};
-document.getElementById("hostStart").onclick=()=>socket?.emit("room:start",d=>{document.getElementById("roomMessage").textContent=d.ok?"Тоглолт эхлүүлэх хүсэлт илгээгдлээ":d.error});
+document.getElementById("joinRoom").onclick=()=>{const code=document.getElementById("joinCode").value.trim().toUpperCase();if(code)openSeatPicker(code);else document.getElementById("seatMessage").textContent="Эхлээд өрөөний код оруулна уу.";};
+document.getElementById("refreshLobby").onclick=()=>socket?.emit("lobby:list",renderLobby);
+document.getElementById("confirmSeat").onclick=()=>{if(!selectedLobbyRoom||!selectedSeat)return;socket?.emit("room:join",{code:selectedLobbyRoom.code,seat:selectedSeat},d=>{if(d.ok){document.getElementById("seatMessage").textContent="Ширээнд амжилттай суулаа!";showRoom(d.room);document.getElementById("seatArea").classList.add("hidden");}else{document.getElementById("seatMessage").textContent=d.error||"Суудал эзлэгдсэн байна. Дахин сонгоно уу.";socket?.emit("lobby:list",renderLobby);}});};
+document.getElementById("leaveRoom").onclick=()=>{socket?.emit("room:leave");currentRoom=null;players=[];render();if(document.getElementById("deal"))document.getElementById("deal").disabled=false;document.getElementById("roomInfo").textContent="Та өрөөнд ороогүй байна.";document.getElementById("roomPlayers").innerHTML="";if(document.getElementById("hostStart"))document.getElementById("hostStart").disabled=true};
+
 document.getElementById("saveSettings").onclick=async()=>{try{const s=await api("/api/admin/settings",{tableStyle:$("setTableStyle").value,title:$("setTitle").value,subtitle:$("setSubtitle").value,notice:$("setNotice").value,accent:$("setAccent").value,felt:$("setFelt").value,_method:"PUT"});await loadSiteSettings();$("adminMessage").textContent="Сайтын тохиргоо хадгалагдлаа."}catch(e){$("adminMessage").textContent=e.message}};
 document.getElementById("adminRefresh").onclick=loadAdmin;document.getElementById("adminRoomsRefresh").onclick=loadAdminRooms;
 async function loadAdminRooms(){const el=$("adminRooms");try{const list=await api("/api/admin/rooms");el.innerHTML=list.length?list.map(r=>`<div class="admin-room"><span>${escapeHtml(r.code)} · ${escapeHtml(r.host)} · ${r.players.length} тоглогч</span><button data-close-room="${escapeHtml(r.code)}" class="secondary">Хаах</button></div>`).join(""):"Нээлттэй өрөө алга.";el.querySelectorAll("[data-close-room]").forEach(b=>b.onclick=async()=>{if(confirm("Энэ өрөөг хаах уу?")){await api("/api/admin/rooms/"+b.dataset.closeRoom+"/close",{_method:"POST"});loadAdminRooms()}})}catch(e){el.textContent=e.message}}
@@ -160,15 +290,15 @@ function start(){
  players.forEach(p=>{hands[p.name]=[deck.pop(),deck.pop()]});
  $('community').innerHTML='';$('stage').textContent='Pre-flop · 2 хөзөр тараагдлаа';
  $('message').textContent='Дараагийн үе дээр дарж нийтийн хөзрүүдийг гаргана.';
- $('next').disabled=false;$('reveal').disabled=true;$('mycards').innerHTML='<span class="muted">Тоглогч сонгоод хөзрөө хараарай.</span>';render();
+ $('mycards').innerHTML='<span class="muted">Тоглогч сонгоод хөзрөө хараарай.</span>';render();
 }
 function advance(){
  if(finished)return;
  if(stage===0){community.push(deck.pop(),deck.pop(),deck.pop());$('stage').textContent='Flop'}
  else if(stage===1){community.push(deck.pop());$('stage').textContent='Turn'}
  else if(stage===2){community.push(deck.pop());$('stage').textContent='River'}
- else{$('message').textContent='Одоо үр дүнг харах боломжтой.';$('next').disabled=true;$('reveal').disabled=false;return}
- stage++;$('community').innerHTML=community.map(card).join('');$('message').textContent='Нийтийн хөзөр нэмэгдлээ.';if(stage===3){$('next').disabled=true;$('reveal').disabled=false}
+ else{$('message').textContent='Одоо үр дүнг харах боломжтой.';return}
+ stage++;$('community').innerHTML=community.map(card).join('');$('message').textContent='Нийтийн хөзөр нэмэгдлээ.';if(stage===3){$('reveal').disabled=false}
 }
 function score(cards){
  const vals=cards.map(c=>c.v).sort((a,b)=>b-a), counts={};vals.forEach(v=>counts[v]=(counts[v]||0)+1);
@@ -194,10 +324,190 @@ function reveal(){
  const share=Math.floor(pot/winners.length);
  winners.forEach(x=>{x.p.chips+=share;x.p.wins++});
  finished=true;$('message').textContent=`Хожигч: ${winners.map(x=>x.p.name).join(', ')} · ${share} CHIP авлаа. (Демо: бооцооны автомат суутгалгүй)`;
- $('reveal').disabled=true;$('next').disabled=true;render();
+ $('next').disabled=true;render();
 }
 $('add').onclick=()=>{if(currentRoom){$('message').textContent='Онлайн өрөөнд тоглогчийг өрөөний кодоор нэмнэ.';return}let n=$('playerName').value.trim();if(!n||players.some(p=>p.name===n))return;$('playerName').value='';players.push({name:n,chips:5000,wins:0});render()};
-$('deal').onclick=()=>{if(currentRoom){socket?.emit('room:start',d=>{if(!d.ok)$('message').textContent=d.error})}else start()};$('next').onclick=()=>{if(currentRoom)socket?.emit('game:advance',d=>{if(!d.ok)$('message').textContent=d.error});else advance()};$('reveal').onclick=()=>{if(currentRoom)socket?.emit('game:advance',d=>{if(!d.ok)$('message').textContent=d.error});else reveal()};$('checkBtn').onclick=()=>socket?.emit('game:action',{action:'check'},d=>{if(!d.ok)$('message').textContent=d.error});$('callBtn').onclick=()=>socket?.emit('game:action',{action:'call'},d=>{if(!d.ok)$('message').textContent=d.error});$('raiseBtn').onclick=()=>socket?.emit('game:action',{action:'raise',amount:Number($('raiseAmount').value)},d=>{if(!d.ok)$('message').textContent=d.error});$('foldBtn').onclick=()=>socket?.emit('game:action',{action:'fold'},d=>{if(!d.ok)$('message').textContent=d.error});
+$('checkBtn').onclick=()=>socket?.emit('game:action',{action:'check'},d=>{if(!d.ok)$('message').textContent=d.error});$('callBtn').onclick=()=>socket?.emit('game:action',{action:'call'},d=>{if(!d.ok)$('message').textContent=d.error});$('raiseBtn').onclick=()=>socket?.emit('game:action',{action:'raise',amount:Number($('raiseAmount').value)},d=>{if(!d.ok)$('message').textContent=d.error});$('foldBtn').onclick=()=>socket?.emit('game:action',{action:'fold'},d=>{if(!d.ok)$('message').textContent=d.error});
 $('show').onclick=()=>{let p=players[+$('who').value];if(!p||!hands[p.name]){$('mycards').textContent='Эхлээд тоглолт эхлүүлнэ үү.';return}$('mycards').innerHTML=hands[p.name].map(card).join('')};
 render();
-</script></body></html>
+</script><nav id="bottomNav" class="bottom-nav"><button data-nav="home">⌂<small>Home</small></button><button data-nav="table">♠<small>Table</small></button><button data-nav="chip">◈<small>CHIP</small></button><button data-nav="profile">♙<small>Profile</small></button></nav><style>.bottom-nav{position:fixed;bottom:0;left:0;right:0;z-index:999;background:#10251c;border-top:1px solid #e7bd62;display:flex;justify-content:space-around;padding:9px 4px calc(9px + env(safe-area-inset-bottom))}.bottom-nav button{background:transparent;border:0;color:#e7bd62;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:20px}.bottom-nav small{font-size:11px;color:#fff}body{padding-bottom:85px}.nav-screen-hidden{display:none!important}.bottom-nav button.active{background:#3a2d13;color:#fff;border-radius:10px}.bottom-nav button.active small{color:#e7bd62}</style>
+<script>
+(function(){
+ const main=document.getElementById('gameMain');
+ const profile=document.getElementById('profilePanel');
+ const table=document.getElementById('tablePanel');
+ const controls=document.createElement('section');
+ controls.className='panel wide';controls.id='tableControls';
+ controls.innerHTML='<h2>Миний ширээ</h2>';
+ main.insertBefore(controls,table);
+ ['roomInfo','roomPlayers'].forEach(id=>{const e=document.getElementById(id);if(e)controls.appendChild(e)});
+ const host=document.getElementById('hostStart');if(host&&host.parentElement)controls.appendChild(host.parentElement);
+ ['accountInfo','logout'].forEach(id=>{const e=document.getElementById(id);if(e)profile.appendChild(e)});
+ const screens={home:['roomPanel'],table:['tableControls','tablePanel','playersPanel'],chip:['chipPanel'],profile:['profilePanel']};
+ window.showScreen=function(name){
+  const visible=screens[name]||screens.home;
+  Array.from(main.children).forEach(e=>e.classList.toggle('nav-screen-hidden',!visible.includes(e.id)));
+  document.querySelectorAll('#bottomNav [data-nav]').forEach(e=>e.classList.toggle('active',e.dataset.nav===name));
+ };
+ document.querySelectorAll('#bottomNav [data-nav]').forEach(e=>e.addEventListener('click',()=>showScreen(e.dataset.nav)));
+ showScreen('home');
+})();
+</script>
+</body></html>
+<style>
+.bottom-nav{
+  background:rgba(8,19,15,.96)!important;
+  border-top:1px solid rgba(231,189,98,.25)!important;
+  backdrop-filter:blur(18px);
+  -webkit-backdrop-filter:blur(18px);
+  padding:10px 8px calc(10px + env(safe-area-inset-bottom))!important;
+  gap:8px;
+}
+.bottom-nav button{
+  flex:1;
+  min-height:48px;
+  border-radius:13px!important;
+  color:#91a79a!important;
+  font-size:21px!important;
+  transition:background .2s ease,color .2s ease;
+}
+.bottom-nav button small{
+  color:#91a79a!important;
+  font-size:10px!important;
+  font-weight:600;
+  letter-spacing:.4px;
+}
+.bottom-nav button.active{
+  background:rgba(231,189,98,.13)!important;
+  color:#e7bd62!important;
+}
+.bottom-nav button.active small{
+  color:#e7bd62!important;
+}
+#gameMain{
+  padding-bottom:12px;
+}
+#gameMain>.panel{
+  animation:screenFade .2s ease;
+}
+@keyframes screenFade{
+  from{opacity:.65;transform:translateY(5px)}
+  to{opacity:1;transform:translateY(0)}
+}
+</style>
+
+<style>
+#lobbyList{display:flex;flex-direction:column;gap:20px}
+.lobby-level{background:rgba(16,37,28,.65);border:1px solid rgba(231,189,98,.16);border-radius:17px;padding:14px;margin-top:16px}
+.lobby-level h2{font-size:17px;color:#e7bd62;margin:0 0 12px}
+.lobby-level h2 small{font-size:11px;color:#a8b8ae}
+.lobby-level .lobby-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0}
+.lobby-card{background:linear-gradient(145deg,#183729,#0a1b13)!important;border:1px solid rgba(231,189,98,.25)!important;border-radius:15px!important;padding:13px!important;min-width:0;box-shadow:0 5px 15px rgba(0,0,0,.16)}
+.lobby-card h3{font-size:14px;color:#f0cb78!important;margin-bottom:10px}
+.lobby-card .muted{font-size:12px;line-height:1.8}
+.lobby-card button{font-size:11px;padding:10px 5px;white-space:normal}
+#seatArea{border-color:rgba(231,189,98,.4)!important;border-radius:17px!important}
+@media(max-width:380px){.lobby-level .lobby-grid{grid-template-columns:1fr}}
+</style>
+
+<style>
+/* MAGNET PREMIUM POKER TABLE */
+.poker-table{
+ min-height:550px!important;
+ margin:26px 0!important;
+ border:12px solid #76502c!important;
+ border-radius:48%/38%!important;
+ background:
+ radial-gradient(ellipse at center,#168b56 0%,#087044 48%,#034329 100%)!important;
+ box-shadow:
+ inset 0 0 0 3px #e5bd69,
+ inset 0 0 0 8px #164b32,
+ inset 0 0 45px #001d12,
+ 0 16px 35px #000b!important;
+}
+.table-center{
+ width:76%!important;
+ padding:12px 5px;
+}
+.table-center>.muted:first-child{
+ color:#d9e9dc;
+ font-size:11px;
+ letter-spacing:2px;
+ font-weight:800;
+}
+.poker-table .cards{
+ gap:6px!important;
+ margin:12px 0!important;
+}
+.poker-table .card{
+ width:40px!important;
+ height:57px!important;
+ border-radius:7px!important;
+ font-size:18px!important;
+ box-shadow:0 4px 9px #001b0e99!important;
+}
+#pot{
+ display:inline-block;
+ padding:7px 17px;
+ margin:5px auto;
+ border:1px solid #e7bd62;
+ border-radius:20px;
+ background:#082b1c;
+ color:#ffda83;
+ font-size:15px;
+}
+#stage{
+ font-weight:700;
+ color:#e2eadd;
+}
+.poker-seat{
+ min-width:91px!important;
+ max-width:116px!important;
+ min-height:58px;
+ padding:9px 5px!important;
+ border:2px solid #caa451!important;
+ border-radius:13px!important;
+ background:linear-gradient(145deg,#193d2b,#07170f)!important;
+ box-shadow:0 5px 14px #000b, inset 0 1px 0 #ffffff20!important;
+ font-weight:700;
+ line-height:1.45;
+}
+.poker-seat.occupied-seat{
+ background:linear-gradient(145deg,#795326,#38200d)!important;
+ border-color:#ffdc80!important;
+}
+.poker-seat small{
+ color:#ffdf91!important;
+ font-weight:800;
+}
+.my-table-cards{
+ bottom:15%!important;
+}
+.my-table-cards>.muted{
+ color:#f1d38b;
+ font-size:10px;
+ letter-spacing:2px;
+ font-weight:800;
+}
+@media(max-width:520px){
+ .poker-table{
+  min-height:470px!important;
+  border-width:8px!important;
+  margin:20px -3px!important;
+ }
+ .poker-seat{
+  min-width:72px!important;
+  max-width:88px!important;
+  min-height:52px;
+  font-size:10px!important;
+ }
+ .poker-table .card{
+  width:32px!important;
+  height:46px!important;
+  font-size:14px!important;
+ }
+ .table-center{width:82%!important}
+ #pot{font-size:12px;padding:6px 12px}
+ .my-table-cards{bottom:15%!important}
+}
+</style>

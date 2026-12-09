@@ -64,11 +64,16 @@ table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:9px;bord
 <section id="authPanel" class="panel">
  <h2>MAGNET POKER CLUB · Нэвтрэх</h2>
  <div class="authTabs"><button id="loginTab">Нэвтрэх</button><button class="secondary" id="registerTab">Бүртгүүлэх</button></div>
- <input class="field" id="authName" placeholder="Хэрэглэгчийн нэр" autocomplete="username" maxlength="20">
- <input class="field" id="authPass" type="password" placeholder="Нууц үг (8+ тэмдэгт)" autocomplete="current-password">
- <input class="field hidden" id="authEmail" type="email" placeholder="Gmail хаяг" autocomplete="email">
- <input class="field hidden" id="authCode" inputmode="numeric" maxlength="6" placeholder="Gmail рүү ирсэн 6 оронтой код">
- <button id="resendCode" class="secondary hidden" type="button" style="width:100%">Код дахин илгээх</button>
+ <input class="field" id="authName" placeholder="1. Хэрэглэгчийн нэр" autocomplete="username" maxlength="20">
+ <input class="field hidden" id="authEmail" type="email" placeholder="2. Gmail хаяг" autocomplete="email">
+ <input class="field" id="authPass" type="password" placeholder="3. Нууц үг (8+ тэмдэгт)" autocomplete="current-password">
+ <input class="field hidden" id="authPassConfirm" type="password" placeholder="4. Нууц үг давтах" autocomplete="new-password">
+ <select class="field hidden" id="authBank">
+  <option value="">5. Банкны нэр сонгох</option>
+  <option>Хаан банк</option><option>Голомт банк</option><option>Худалдаа хөгжлийн банк</option><option>Төрийн банк</option><option>Хас банк</option><option>Богд банк</option><option>Капитрон банк</option><option>М банк</option><option>Ариг банк</option><option>Бусад</option>
+ </select>
+ <input class="field hidden" id="authAccount" placeholder="6. Дансны дугаар" maxlength="40">
+ <input class="field hidden" id="authPhone" type="tel" placeholder="7. Утасны дугаар" maxlength="20">
  <button id="authSubmit" style="width:100%">Нэвтрэх</button><p id="authMessage" class="muted"></p>
 </section>
 <section id="adminPanel" class="panel hidden" style="max-width:1050px;margin:18px auto;padding:18px">
@@ -148,10 +153,17 @@ table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:9px;bord
 <script>
 const authPanel=document.getElementById("authPanel"), gameMain=document.getElementById("gameMain");let authMode="login",verificationSent=false,token=localStorage.getItem("magnetToken"),socket=null,currentRoom=null,myName="",lobbyRooms=[],selectedLobbyRoom=null,selectedSeat=null;
 const authMsg=t=>document.getElementById("authMessage").textContent=t;
-function setAuthMode(m){authMode=m;verificationSent=false;document.getElementById("authSubmit").textContent=m==="login"?"Нэвтрэх":"Код илгээх";document.getElementById("loginTab").className=m==="login"?"":"secondary";document.getElementById("registerTab").className=m==="register"?"":"secondary";document.getElementById("authPass").autocomplete=m==="login"?"current-password":"new-password";document.getElementById("authEmail").classList.toggle("hidden",m!=="register");document.getElementById("authCode").classList.add("hidden");document.getElementById("resendCode").classList.add("hidden");authMsg("")}
-document.getElementById("loginTab").onclick=()=>setAuthMode("login");document.getElementById("registerTab").onclick=()=>setAuthMode("register");
-document.getElementById("resendCode").onclick=async()=>{try{const d=await api("/api/register/start",{username:document.getElementById("authName").value.trim(),password:document.getElementById("authPass").value,email:document.getElementById("authEmail").value.trim()});authMsg(d.message)}catch(e){authMsg(e.message)}};
-async function api(url,body){const r=await fetch(url,{method:body?(body._method||"POST"):"GET",headers:{"Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{})},body:body?JSON.stringify(body):undefined});const d=await r.json();if(!r.ok)throw Error(d.error||"Алдаа гарлаа");return d}
+function setAuthMode(m){
+ authMode=m;
+ document.getElementById("authSubmit").textContent=m==="login"?"Нэвтрэх":"Бүртгүүлэх";
+ document.getElementById("loginTab").className=m==="login"?"":"secondary";
+ document.getElementById("registerTab").className=m==="register"?"":"secondary";
+ document.getElementById("authPass").autocomplete=m==="login"?"current-password":"new-password";
+ ["authEmail","authPassConfirm","authBank","authAccount","authPhone"].forEach(id=>document.getElementById(id).classList.toggle("hidden",m!=="register"));
+ authMsg("");
+}
+document.getElementById("loginTab").onclick=()=>setAuthMode("login");
+document.getElementById("registerTab").onclick=()=>setAuthMode("register");
 function escapeHtml(value){
  return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
@@ -265,7 +277,25 @@ function showRoom(r){
  if(document.getElementById("next"))document.getElementById("next").disabled=true;
  if(document.getElementById("reveal"))document.getElementById("reveal").disabled=true;
 }async function enter(){try{const d=await api("/api/me");myName=d.username;authPanel.classList.add("hidden");gameMain.classList.remove("hidden");if(window.showScreen)window.showScreen("home");document.getElementById("adminPanel").classList.toggle("hidden",d.role!=="admin");if(d.role==="admin"){loadAdmin();loadAdminRooms()}document.getElementById("accountInfo").textContent=`Нэвтэрсэн: ${d.username} · ${d.chips.toLocaleString()} CHIP`;connect()}catch(e){localStorage.removeItem("magnetToken");token=null;authPanel.classList.remove("hidden");gameMain.classList.add("hidden");authMsg(e.message)}}
-document.getElementById("authSubmit").onclick=async()=>{try{const username=document.getElementById("authName").value.trim(),password=document.getElementById("authPass").value;if(authMode==="login"){const d=await api("/api/login",{username,password});token=d.token;localStorage.setItem("magnetToken",token);authMsg("");enter();return}if(!verificationSent){const email=document.getElementById("authEmail").value.trim();const d=await api("/api/register/start",{username,password,email});verificationSent=true;document.getElementById("authCode").classList.remove("hidden");document.getElementById("resendCode").classList.remove("hidden");document.getElementById("authSubmit").textContent="Баталгаажуулж бүртгүүлэх";authMsg(d.message);return}const code=document.getElementById("authCode").value.trim();const d=await api("/api/register/verify",{username,code});token=d.token;localStorage.setItem("magnetToken",token);authMsg("");enter()}catch(e){authMsg(e.message)}};
+document.getElementById("authSubmit").onclick=async()=>{
+ try{
+  const username=document.getElementById("authName").value.trim();
+  const password=document.getElementById("authPass").value;
+  if(authMode==="login"){
+   const d=await api("/api/login",{username,password});
+   token=d.token;localStorage.setItem("magnetToken",token);authMsg("");enter();return;
+  }
+  const confirmPassword=document.getElementById("authPassConfirm").value;
+  if(password!==confirmPassword){authMsg("Нууц үг таарахгүй байна.");return}
+  const email=document.getElementById("authEmail").value.trim();
+  const bankName=document.getElementById("authBank").value;
+  const bankAccount=document.getElementById("authAccount").value.trim();
+  const phone=document.getElementById("authPhone").value.trim();
+  if(!email||!bankName||!bankAccount||!phone){authMsg("Бүх талбарыг бөглөнө үү.");return}
+  const d=await api("/api/register",{username,email,password,confirmPassword,bankName,bankAccount,phone});
+  token=d.token;localStorage.setItem("magnetToken",token);authMsg("");enter();
+ }catch(e){authMsg(e.message)}
+};
 document.getElementById("logout").onclick=()=>{if(socket)socket.disconnect();token=null;localStorage.removeItem("magnetToken");currentRoom=null;players=[];render();gameMain.classList.add("hidden");authPanel.classList.remove("hidden");setAuthMode("login")};
 document.getElementById("createRoom").onclick=()=>socket?.emit("room:create",d=>{if(!d.ok)document.getElementById("roomMessage").textContent=d.error;else showRoom(d.room)});
 document.getElementById("joinRoom").onclick=()=>{const code=document.getElementById("joinCode").value.trim().toUpperCase();if(code)openSeatPicker(code);else document.getElementById("seatMessage").textContent="Эхлээд өрөөний код оруулна уу.";};
